@@ -110,15 +110,27 @@ class TestDocPreproc(unittest.TestCase):
             self.assertLess(math.hypot(rx - x, ry - y), 1e-6)
 
         # Verify a synthetic landmark rotated into the skewed image maps back
-        # close to its original unrotated position after deskew.
+        # to its original unrotated position plus canvas expansion offset.
+        offset_x = (result.image.width - base.width) / 2.0
+        offset_y = (result.image.height - base.height) / 2.0
         landmark_orig = (40.0, 35.0)
         landmark_in_skewed = rot_tf.forward(*landmark_orig)
         landmark_deskewed = result.transform.forward(*landmark_in_skewed)
         err_px = math.hypot(
-            landmark_deskewed[0] - landmark_orig[0],
-            landmark_deskewed[1] - landmark_orig[1],
+            landmark_deskewed[0] - (landmark_orig[0] + offset_x),
+            landmark_deskewed[1] - (landmark_orig[1] + offset_y),
         )
         self.assertLess(err_px, 1.0)
+
+        # Fixed-canvas mode (expand_deskew=False) preserves original origin.
+        res_fixed = preprocess(
+            skewed,
+            profile="receipt",
+            config=PreprocessConfig(expand_deskew=False),
+        )
+        self.assertEqual((res_fixed.image.width, res_fixed.image.height), (base.width, base.height))
+        fixed_pt = res_fixed.transform.forward(*landmark_in_skewed)
+        self.assertLess(math.hypot(fixed_pt[0] - landmark_orig[0], fixed_pt[1] - landmark_orig[1]), 1.0)
 
         # Re-diagnosing the deskewed image should show near-zero residual skew.
         post_report = diagnose(result.image)

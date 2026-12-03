@@ -52,9 +52,18 @@ def _build_forbidden_patterns() -> list[tuple[str, re.Pattern[str]]]:
             re.compile(r"\bT\d{13}\b"),
         ),
     ]
+    raw_extra = ",".join(
+        filter(
+            None,
+            [
+                os.environ.get("SANITIZE_EXTRA_TOKENS", ""),
+                os.environ.get("SANITIZATION_FORBIDDEN_TERMS", ""),
+            ],
+        )
+    )
     extra_terms = [
         re.escape(tok.strip())
-        for tok in os.environ.get("SANITIZATION_FORBIDDEN_TERMS", "").split(",")
+        for tok in raw_extra.split(",")
         if tok.strip()
     ]
     if extra_terms:

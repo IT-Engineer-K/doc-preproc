@@ -19,9 +19,10 @@
 ## 2. Runtime & Packaging Requirements
 
 - Python `>=3.10`.
-- Zero required runtime dependencies (standard library only).
+- Zero required runtime dependencies (standard library only); optional `fast` extra (`numpy`, `pillow`) for vectorized acceleration on large images.
 - PEP 561 typed package (`py.typed`).
-- Seamless duck-typed acceptance of 2D grayscale and 3D RGB `numpy`-like arrays (`.shape`, `.tolist()`) without requiring `numpy` at install or import time.
+- Seamless duck-typed acceptance of 2D grayscale and 3D RGB `numpy`-like arrays (`.shape`, `.tolist()`), `PIL.Image.Image` instances, and nested numeric sequences without requiring `numpy` at install or import time.
+- Strict input validation: rejects `str`/`bytes` and non-finite (`NaN`/`inf`) values with `ValueError`.
 
 ## 3. Functional Requirements
 
@@ -49,11 +50,12 @@ Returns an immutable `QualityReport`:
 
 - Supports profiles `"receipt"`, `"invoice"`, and `"crop"`, plus optional `PreprocessConfig` overrides.
 - **Non-destructive**: Input images are never mutated.
-- **No-op fast path**: If no quality metric breaches its threshold, returns `is_noop=True`, `applied_transforms=()`, and an identity `AffineTransform2D`.
+- **No-op fast path**: If no quality metric breaches its threshold (or image is `<4x4` / flat / below stretch `min_span`), returns `is_noop=True`, `applied_transforms=()`, and an identity `AffineTransform2D`.
+- **Execution order**: Illumination and contrast normalization run before deskew (which defaults to `expand=True` and estimated `p85` paper fill) so corner fill never distorts statistics or clips tall receipts. Post-deskew `estimated_char_height_px` is reported for direct `compute_crop_plan()` chaining.
 - **Conditional deskew**: Triggered only when `abs(skew_angle_deg) > skew_threshold_deg`.
 - **Conditional illumination normalization**: Smooth coarse-grid background division triggered only when `illumination_unevenness > illumination_threshold`.
-- **Conditional contrast stretching**: Linear percentile stretch (`2%..98%` -> `10..250`) triggered only when `contrast_score < contrast_threshold` on non-flat images.
+- **Conditional contrast stretching**: Linear percentile stretch (`0.5%..99.5%` -> `10..250`, skipped if span `< min_span=10.0`) triggered only when `contrast_score < contrast_threshold` on non-flat images.
 
 ### 3.4 Crop Planning (`compute_crop_plan`)
 
-- Adds configurable padding around `bbox`, clamps to image bounds, computes bounded scale factor `target_char_height_px / estimated_char_height_px`, and returns exact `AffineTransform2D` from original image coordinates to cropped output coordinates.
+- Adds configurable padding (`padding_ratio`, `min_padding_px=0.0`) around `bbox` in `[0, width] x [0, height]`, clamps to image bounds, computes bounded scale factor `target_char_height_px / estimated_char_height_px`, and returns exact `AffineTransform2D` from original image coordinates to cropped output coordinates. `apply_crop_plan` edge-clamps within `[0, width] x [0, height]` to prevent border fill stripes on edge-touching boxes.

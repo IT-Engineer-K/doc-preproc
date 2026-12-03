@@ -6,6 +6,15 @@ from dataclasses import dataclass
 import math
 
 
+def _require_finite(value: float, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite real number, got bool.")
+    val = float(value)
+    if not math.isfinite(val):
+        raise ValueError(f"{name} must be finite, got {value!r}.")
+    return val
+
+
 @dataclass(frozen=True)
 class AffineTransform2D:
     """Immutable 2x3 affine transformation matrix.
@@ -26,6 +35,14 @@ class AffineTransform2D:
     d: float = 1.0
     ty: float = 0.0
 
+    def __post_init__(self) -> None:
+        for field_name in ("a", "b", "tx", "c", "d", "ty"):
+            object.__setattr__(
+                self,
+                field_name,
+                _require_finite(getattr(self, field_name), field_name),
+            )
+
     @classmethod
     def identity(cls) -> AffineTransform2D:
         """Return the identity transform."""
@@ -34,13 +51,21 @@ class AffineTransform2D:
     @classmethod
     def translation(cls, dx: float, dy: float) -> AffineTransform2D:
         """Return a pure translation by ``(dx, dy)``."""
-        return cls(1.0, 0.0, float(dx), 0.0, 1.0, float(dy))
+        return cls(
+            1.0,
+            0.0,
+            _require_finite(dx, "dx"),
+            0.0,
+            1.0,
+            _require_finite(dy, "dy"),
+        )
 
     @classmethod
     def scale(cls, sx: float, sy: float | None = None) -> AffineTransform2D:
         """Return a scaling transform about the origin."""
-        sy_val = float(sx if sy is None else sy)
-        return cls(float(sx), 0.0, 0.0, 0.0, sy_val, 0.0)
+        sx_val = _require_finite(sx, "sx")
+        sy_val = sx_val if sy is None else _require_finite(sy, "sy")
+        return cls(sx_val, 0.0, 0.0, 0.0, sy_val, 0.0)
 
     @classmethod
     def rotation(
@@ -54,11 +79,14 @@ class AffineTransform2D:
         In image coordinates (``x`` right, ``y`` down), a positive angle
         rotates clockwise: ``(1, 0) -> (cos(a), sin(a))``.
         """
-        rad = math.radians(angle_deg)
+        ang = _require_finite(angle_deg, "angle_deg")
+        cx_val = _require_finite(cx, "cx")
+        cy_val = _require_finite(cy, "cy")
+        rad = math.radians(ang)
         cos_a = math.cos(rad)
         sin_a = math.sin(rad)
-        tx = cx - (cos_a * cx - sin_a * cy)
-        ty = cy - (sin_a * cx + cos_a * cy)
+        tx = cx_val - (cos_a * cx_val - sin_a * cy_val)
+        ty = cy_val - (sin_a * cx_val + cos_a * cy_val)
         return cls(cos_a, -sin_a, tx, sin_a, cos_a, ty)
 
     def determinant(self) -> float:
@@ -67,9 +95,11 @@ class AffineTransform2D:
 
     def forward(self, x: float, y: float) -> tuple[float, float]:
         """Map a point ``(x, y)`` from source coordinates to target coordinates."""
+        xv = _require_finite(x, "x")
+        yv = _require_finite(y, "y")
         return (
-            self.a * x + self.b * y + self.tx,
-            self.c * x + self.d * y + self.ty,
+            self.a * xv + self.b * yv + self.tx,
+            self.c * xv + self.d * yv + self.ty,
         )
 
     def invert(self) -> AffineTransform2D:
@@ -87,11 +117,13 @@ class AffineTransform2D:
 
     def inverse(self, x_prime: float, y_prime: float) -> tuple[float, float]:
         """Map a point ``(x', y')`` from target coordinates back to source coordinates."""
+        xp = _require_finite(x_prime, "x_prime")
+        yp = _require_finite(y_prime, "y_prime")
         det = self.determinant()
         if abs(det) < 1e-12:
             raise ValueError("Affine transform is singular and cannot be inverted.")
-        dx = x_prime - self.tx
-        dy = y_prime - self.ty
+        dx = xp - self.tx
+        dy = yp - self.ty
         return (
             (self.d * dx - self.b * dy) / det,
             (-self.c * dx + self.a * dy) / det,

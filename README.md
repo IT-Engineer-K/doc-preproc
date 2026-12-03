@@ -16,6 +16,8 @@ Install in editable mode from a local checkout:
 
 ```bash
 pip install -e .
+# Optional vectorized acceleration (numpy + Pillow):
+pip install -e ".[fast]"
 ```
 
 ## Quick Start
