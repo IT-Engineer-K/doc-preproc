@@ -6,7 +6,7 @@ the pure-Python core remains zero-dependency.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 try:
     import numpy as _np  # type: ignore[import-not-found]
@@ -143,4 +143,4 @@ def numpy_warp_bilinear(
     bottom = src[y1, x0] * (1.0 - fx) + src[y1, x1] * fx
     sampled = top * (1.0 - fy) + bottom * fy
     result = _np.where(in_bounds, sampled, float(fill_value))
-    return _np.clip(result, 0.0, 255.0).tolist()
+    return cast(list[list[float]], _np.clip(result, 0.0, 255.0).tolist())
