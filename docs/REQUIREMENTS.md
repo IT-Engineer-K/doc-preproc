@@ -1,5 +1,7 @@
 # Requirements & Architecture Specification
 
+> **日本語概要**: `doc-preproc` は、OCR 推論や画像生成・外部通信を行わない厳格な安全境界のもとで、ドキュメント画像の品質診断（`diagnose`）、条件付き非破壊前処理（`preprocess`: 照度正規化・コントラスト伸長・傾き補正）、厳密可逆な 2x3 アフィン座標変換（`AffineTransform2D`）、および局所再読込クロップ計画（`compute_crop_plan`）を外部依存ゼロ（Python `>=3.10`・`fast` オプションで `numpy`/`pillow` 高速化可）で提供するライブラリです。詳細は以下の英語仕様（原文）および [日本語 README](../README.md) を参照してください。
+
 ## 1. Scope & Safety Boundary
 
 `doc-preproc` is a deterministic, domain-agnostic document image preprocessing library.
